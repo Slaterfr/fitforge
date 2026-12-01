@@ -1,0 +1,25 @@
+services:
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: fitforge-backend
+    restart: unless-stopped
+    env_file:
+      - ./backend/.env
+    environment:
+      - MEDIA_ROOT=/app/media
+    ports:
+      - "8000:8000"
+    volumes:
+      - fitforge_media:/app/media
+    networks:
+      - platform-net
+
+volumes:
+  fitforge_media:
+    name: fitforge_media
+
+networks:
+  platform-net:
+    external: true
