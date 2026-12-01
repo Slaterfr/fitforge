@@ -48,7 +48,7 @@ def create_app() -> FastAPI:
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict:
-        return {"status": "ok", "service": config.PROJECT_NAME}
+        return {"status": "everything good!!", "service": config.PROJECT_NAME}
 
     return app
 
