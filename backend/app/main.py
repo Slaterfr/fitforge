@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
-from app.api.v1 import auth, clothes, media, outfits
+from app.api.v1 import ai, auth, clothes, media, outfits
 from app.core.config import config
 from app.db.session import init_db
 
@@ -45,6 +45,7 @@ def create_app() -> FastAPI:
     app.include_router(clothes.router, prefix=config.API_V1_STR)
     app.include_router(outfits.router, prefix=config.API_V1_STR)
     app.include_router(media.router, prefix=config.API_V1_STR)
+    app.include_router(ai.router, prefix=config.API_V1_STR)
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict:

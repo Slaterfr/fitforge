@@ -31,14 +31,15 @@ router = APIRouter(prefix="/clothes", tags=["Clothes"])
 async def analyze_cloth_photo(
     file: Annotated[UploadFile, File(description="Garment image (JPG, PNG, or WEBP <= 8MB)")],
     current_user: Annotated[User, Depends(get_current_user)],
+    language: Annotated[str, Form(max_length=10)] = "en",
 ) -> GarmentAIAnalysis:
     """
     Validate, orient, and convert the uploaded photo to WebP in memory, then call
     Gemini Vision to auto-detect name, description, category, subcategory, color,
-    fit, styles, weather, and season without saving to disk yet.
+    fit, styles, weather, and season in the requested language ('en' or 'es').
     """
     webp_bytes = await validate_and_process_upload(file)
-    return analyze_garment_image(webp_bytes)
+    return analyze_garment_image(webp_bytes, language=language)
 
 
 @router.post(
@@ -67,6 +68,7 @@ async def upload_cloth(
             description="If True (or if name/description are omitted), uses Gemini Vision to populate missing fields."
         ),
     ] = False,
+    language: Annotated[str, Form(max_length=10)] = "en",
 ) -> ClothRead:
     """
     Upload a new clothing item:
@@ -91,7 +93,7 @@ async def upload_cloth(
     resolved_season = season
 
     if auto_fill_with_ai or not resolved_name or not resolved_desc:
-        ai_tags = analyze_garment_image(webp_bytes)
+        ai_tags = analyze_garment_image(webp_bytes, language=language)
         resolved_name = resolved_name or ai_tags.name
         resolved_desc = resolved_desc or ai_tags.description
         resolved_category = resolved_category or ai_tags.category

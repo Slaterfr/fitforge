@@ -207,6 +207,22 @@ class AIOutfitConsultRequest(BaseModel):
         default=True,
         description="If True, immediately saves the generated outfit(s) into the database.",
     )
+    language: str = Field(
+        default="en",
+        max_length=10,
+        description="Target output language code ('en' or 'es').",
+    )
+
+
+class AITranslateRequest(BaseModel):
+    texts: List[str] = Field(min_length=1, max_length=30)
+    target_language: str = Field(default="es", max_length=10)
+
+
+class AITranslateResponse(BaseModel):
+    translations: List[str] = Field(
+        description="Translated strings in the exact same order and length as the input texts."
+    )
 
 
 class AIOutfitSelectedPiece(BaseModel):

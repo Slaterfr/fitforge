@@ -86,7 +86,7 @@ def test_full_auth_cloth_upload_and_ai_outfit_flow(
     assert patch_res.json()["fit"] == "Oversized"
 
     # 4. Upload a Bottom using Gemini Vision Auto-Tagging
-    def _mock_analyze_garment(_webp_bytes: bytes) -> GarmentAIAnalysis:
+    def _mock_analyze_garment(_webp_bytes: bytes, language: str = "en") -> GarmentAIAnalysis:
         return GarmentAIAnalysis(
             name="Charcoal Tailored Chinos",
             description="Slim-tapered dark charcoal twill trousers suitable for office or smart casual wear.",
@@ -120,6 +120,7 @@ def test_full_auth_cloth_upload_and_ai_outfit_flow(
         occasion=None,
         weather=None,
         must_include_cloth_ids=None,
+        language="en",
     ) -> AIOutfitProposal:
         return AIOutfitProposal(
             name="Smart Casual Office Ready",

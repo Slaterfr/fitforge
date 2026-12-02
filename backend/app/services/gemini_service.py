@@ -12,8 +12,13 @@ from app.models.schemas import (
     AIOutfitBatchProposal,
     AIOutfitProposal,
     AIOutfitSelectedPiece,
+    AITranslateResponse,
     GarmentAIAnalysis,
 )
+
+
+def _language_name(code: Optional[str]) -> str:
+    return "Spanish" if (code or "").lower().startswith("es") else "English"
 
 
 def get_gemini_client() -> genai.Client:
@@ -25,28 +30,32 @@ def get_gemini_client() -> genai.Client:
     return genai.Client(api_key=config.GEMINI_API_KEY)
 
 
-def analyze_garment_image(webp_bytes: bytes) -> GarmentAIAnalysis:
+def analyze_garment_image(
+    webp_bytes: bytes,
+    language: str = "en",
+) -> GarmentAIAnalysis:
     """
-    Use Gemini Vision (Interactions API with gemini-4-hydrogen) to inspect a garment
-    image and return structured metadata: name, description, category, subcategory,
-    color, fit, styles, weather, and season.
+    Use Gemini Vision (Interactions API) to inspect a garment image and return
+    structured metadata in the requested language ('en' or 'es') while keeping
+    internal enum values (category, season, fit, weather) standardized.
     """
     client = get_gemini_client()
     image_b64 = base64.b64encode(webp_bytes).decode("utf-8")
+    target_lang = _language_name(language)
 
     prompt = (
-        "Analyze this piece of clothing or fashion item for a minimalist editorial digital wardrobe app. "
-        "Provide a concise editorial name, a rich visual description (fabric texture, cut, fit, pattern, "
-        "formality, and styling versatility), its primary category, specific subcategory, dominant color, "
-        "fit ('Slim', 'Regular', 'Relaxed', 'Oversized', 'Tailored', or 'Cropped'), 1-3 style tags, "
-        "ideal weather ('Warm', 'Mild / Breezy', 'Cold', or 'Rainy'), and season."
+        f"Analyze this piece of clothing or fashion item for a minimalist editorial digital wardrobe app. "
+        f"Write the 'name', 'description', 'subcategory', 'color', and 'styles' naturally in {target_lang}. "
+        f"Keep the enum/filter fields 'category', 'season', 'fit' (one of: 'Slim', 'Regular', 'Relaxed', "
+        f"'Oversized', 'Tailored', 'Cropped'), and 'weather' (one of: 'Warm', 'Mild / Breezy', 'Cold', 'Rainy') "
+        f"in their exact canonical English values so app filters work consistently."
     )
 
     try:
         interaction = client.interactions.create(
             model=config.GEMINI_MODEL,
             system_instruction=(
-                "You are an expert fashion archivist and editorial lookbook stylist. "
+                f"You are an expert fashion archivist and editorial lookbook stylist fluent in {target_lang}. "
                 "Identify clothing attributes accurately from photos and output valid JSON matching the schema."
             ),
             input=[
@@ -186,10 +195,12 @@ def generate_outfit_recommendation(
     occasion: Optional[str] = None,
     weather: Optional[str] = None,
     must_include_cloth_ids: Optional[List[uuid.UUID]] = None,
+    language: str = "en",
 ) -> AIOutfitProposal:
     """
     Single outfit recommendation (used by /api/v1/outfits/consult).
     """
+    target_lang = _language_name(language)
     clothes_by_id, must_include_strs, full_input = _build_wardrobe_context(
         user_clothes=user_clothes,
         user_prompt=user_prompt or f"Build a {occasion or 'stylish'} outfit for {weather or 'mild'} weather.",
@@ -199,7 +210,7 @@ def generate_outfit_recommendation(
     )
 
     system_instruction = (
-        "You are FitForge AI, an editorial personal fashion stylist. "
+        f"You are FitForge AI, an editorial personal fashion stylist fluent in {target_lang}. "
         "Carefully examine the user's available wardrobe catalog and build a cohesive, wearable, "
         "and stylish outfit tailored to their request, occasion, and weather.\n"
         "Rules:\n"
@@ -207,9 +218,9 @@ def generate_outfit_recommendation(
         "2. Assemble a complete outfit from available categories (e.g., top + bottom, or one_piece, plus "
         "outerwear/footwear/accessories if available and appropriate).\n"
         "3. If mandatory cloth UUIDs were specified, you MUST include all of them in 'selected_pieces'.\n"
-        "4. Assign a clear 'slot_role' to each selected item ('base_top', 'mid_layer', 'outerwear', "
+        "4. Assign a clear canonical 'slot_role' to each selected item ('base_top', 'mid_layer', 'outerwear', "
         "'bottom', 'one_piece', 'footwear', 'accessory').\n"
-        "5. Provide concise, editorial 'ai_reasoning' explaining why the color palette, silhouettes, and textures complement each other."
+        f"5. Write 'name', 'occasion', and concise editorial 'ai_reasoning' naturally in {target_lang}."
     )
 
     client = get_gemini_client()
@@ -246,10 +257,12 @@ def generate_outfit_recommendations_batch(
     weather: Optional[str] = None,
     must_include_cloth_ids: Optional[List[uuid.UUID]] = None,
     count: int = 2,
+    language: str = "en",
 ) -> List[AIOutfitProposal]:
     """
     Generate 2 to 3 editorial lookbook outfit suggestions in a single structured call.
     """
+    target_lang = _language_name(language)
     clothes_by_id, must_include_strs, full_input = _build_wardrobe_context(
         user_clothes=user_clothes,
         user_prompt=user_prompt or f"Curate {count} distinct editorial lookbook outfits.",
@@ -259,16 +272,15 @@ def generate_outfit_recommendations_batch(
     )
 
     system_instruction = (
-        f"You are FitForge AI, a minimalist editorial fashion director (inspired by COS, Acloset, Whering). "
+        f"You are FitForge AI, a minimalist editorial fashion director (inspired by COS, Acloset, Whering) fluent in {target_lang}. "
         f"Examine the user's wardrobe catalog and curate up to {count} distinct, cohesive outfit variations "
         f"tailored to the target occasion and weather.\n"
         "Rules:\n"
         "1. You MUST ONLY select items using exact 'cloth_id' UUIDs from the provided wardrobe catalog.\n"
-        "2. Give each outfit an evocative editorial title (e.g., 'Monochrome Structure', 'Relaxed Autumn Layering').\n"
+        f"2. Write each outfit's evocative editorial 'name', 'occasion', and 1-2 sentence styling rationale ('ai_reasoning') naturally in {target_lang}.\n"
         "3. If mandatory anchor cloth UUIDs were specified, include them in EVERY outfit suggestion.\n"
-        "4. Assign a clear 'slot_role' to each selected item ('base_top', 'mid_layer', 'outerwear', "
-        "'bottom', 'one_piece', 'footwear', 'accessory').\n"
-        "5. Provide a concise 1-2 sentence styling rationale ('ai_reasoning') focusing on proportion, silhouette, and tonal harmony."
+        "4. Assign a clear canonical 'slot_role' to each selected item ('base_top', 'mid_layer', 'outerwear', "
+        "'bottom', 'one_piece', 'footwear', 'accessory')."
     )
 
     client = get_gemini_client()
@@ -305,3 +317,45 @@ def generate_outfit_recommendations_batch(
             detail="AI did not return any valid outfit proposals.",
         )
     return validated_list
+
+
+def translate_fashion_texts(
+    texts: List[str],
+    target_language: str = "es",
+) -> List[str]:
+    """
+    Use Gemini to accurately translate fashion/wardrobe titles, descriptions,
+    and styling rationales into English or Spanish while preserving editorial tone.
+    """
+    target_lang = _language_name(target_language)
+    client = get_gemini_client()
+
+    try:
+        interaction = client.interactions.create(
+            model=config.GEMINI_MODEL,
+            system_instruction=(
+                f"You are a bilingual fashion editor specializing in natural, idiomatic {target_lang} "
+                "for clothing, fabrics, cuts, and styling notes. Translate each string in the input array "
+                f"into {target_lang}. Preserve the exact array length and order. If an item is already in "
+                f"{target_lang}, keep it natural and polished."
+            ),
+            input=json.dumps({"texts": texts}, ensure_ascii=False),
+            response_format={
+                "type": "text",
+                "mime_type": "application/json",
+                "schema": AITranslateResponse.model_json_schema(),
+            },
+        )
+        if not interaction.output_text:
+            raise ValueError("Gemini returned an empty translation response.")
+        parsed = AITranslateResponse.model_validate_json(interaction.output_text)
+        if len(parsed.translations) != len(texts):
+            raise ValueError("Translation count did not match input count.")
+        return parsed.translations
+    except HTTPException:
+        raise
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"AI translation failed: {exc}",
+        ) from exc

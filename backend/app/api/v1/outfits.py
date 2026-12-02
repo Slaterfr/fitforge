@@ -186,6 +186,7 @@ def consult_ai_stylist(
         occasion=payload.occasion,
         weather=payload.weather,
         must_include_cloth_ids=payload.must_include_cloth_ids,
+        language=payload.language,
     )
 
     return _proposal_to_outfit_read(
@@ -225,6 +226,7 @@ def generate_ai_outfits_batch(
         weather=payload.weather,
         must_include_cloth_ids=payload.must_include_cloth_ids,
         count=payload.count,
+        language=payload.language,
     )
 
     return [
